@@ -38,8 +38,9 @@ jobs:
       - name: Patch Swift platform macros
         run: |
           python3 - <<'PY'
-          import glob
+          import glob, os
           changed = []
+          import re
           for f in glob.glob("telegram/**/*.swift", recursive=True):
               t = open(f).read()
               o = t
@@ -47,7 +48,19 @@ jobs:
               if t != o:
                   open(f, "w").write(t)
                   changed.append(f)
-          print("patched:", changed)
+          print("swift files patched:", changed)
+          build_changed = 0
+          for f in glob.glob("telegram/**/BUILD", recursive=True):
+              if not os.path.isfile(f):
+                  continue
+              t = open(f).read()
+              if "-warnings-as-errors" not in t:
+                  continue
+              n = re.sub(r'\n[ \t]*"-warnings-as-errors",?', '', t)
+              if n != t:
+                  open(f, "w").write(n)
+                  build_changed += 1
+          print("BUILD files patched:", build_changed)
           PY
 
       - name: Patch third-party CMake invocations
