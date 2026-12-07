@@ -35,6 +35,19 @@ jobs:
           git clone --recursive -j8 --depth 1 --branch "${{ env.TG_TAG }}" \
             https://github.com/TelegramMessenger/Telegram-iOS.git telegram
 
+      - name: Patch third-party CMake invocations
+        run: |
+          python3 - <<'PY'
+          import os, glob
+          changed = []
+          for f in glob.glob("telegram/third-party/**/BUILD", recursive=True):
+              t = open(f).read()
+              if "cmake .." in t and "CMAKE_POLICY_VERSION_MINIMUM" not in t:
+                  open(f, "w").write(t.replace("cmake ..", "cmake .. -DCMAKE_POLICY_VERSION_MINIMUM=3.5"))
+                  changed.append(f)
+          print("patched:", changed)
+          PY
+
       - name: Write build configuration repository
         run: |
           CFG="$GITHUB_WORKSPACE/build-input/configuration-repository"
