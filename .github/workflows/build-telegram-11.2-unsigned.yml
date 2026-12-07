@@ -180,16 +180,25 @@ jobs:
             --announce_rc --verbose_failures \
             --disk_cache=${{ runner.temp }}/bazel-disk-cache
 
-      - name: Package IPA
+      - name: Package IPA (unsigned)
         run: |
-          APP=$(find telegram/bazel-out -type d -path "*ios_arm64-opt*/bin/Telegram/Telegram.app" | head -1)
-          if [ -z "$APP" ]; then APP=$(find telegram -type d -name Telegram.app | head -1); fi
-          echo "APP=$APP"
-          ls -la "$APP" | head -5
-          rm -rf Payload Telegram-${{ env.TG_VERSION }}-unsigned.ipa
-          mkdir -p Payload
-          cp -R "$APP" Payload/Telegram.app
-          zip -qry Telegram-${{ env.TG_VERSION }}-unsigned.ipa Payload
+          set -euo pipefail
+          ls -la telegram/bazel-bin/Telegram/ || true
+          IPA=telegram/bazel-bin/Telegram/Telegram.ipa
+          if [ ! -f "$IPA" ]; then
+            IPA=$(find telegram -type f -name "Telegram.ipa" | head -1)
+          fi
+          echo "IPA=$IPA"
+          test -f "$IPA" || { echo "no ipa produced"; exit 1; }
+          rm -rf unpack Telegram-${{ env.TG_VERSION }}-unsigned.ipa
+          mkdir unpack
+          unzip -q "$IPA" -d unpack
+          ls -la unpack/Payload
+          find unpack/Payload -type d -name "_CodeSignature" -exec rm -rf {} + || true
+          find unpack/Payload -name "*.mobileprovision" -delete || true
+          cd unpack
+          zip -qry ../Telegram-${{ env.TG_VERSION }}-unsigned.ipa Payload
+          cd ..
           ls -lh Telegram-${{ env.TG_VERSION }}-unsigned.ipa
           shasum -a 256 Telegram-${{ env.TG_VERSION }}-unsigned.ipa
 
