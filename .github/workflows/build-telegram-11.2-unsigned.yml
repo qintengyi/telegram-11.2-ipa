@@ -151,7 +151,7 @@ jobs:
             --action_env=USER=runner \
             --action_env=CMAKE_POLICY_VERSION_MINIMUM=3.5 \
             --copt=-Wno-error \
-            --swiftcopt=-suppress-warnings \
+            --features=-swift.treat_warnings_as_errors \
             --copt=-Wno-vla-cxx-extension \
             --override_repository=build_configuration=$GITHUB_WORKSPACE/build-input/configuration-repository \
             --define=buildNumber=112000 \
