@@ -101,6 +101,8 @@ jobs:
             --ios_signing_cert_name="${{ env.SIGN_IDENTITY }}" \
             --action_env=HOME=$HOME \
             --action_env=USER=runner \
+            --copt=-Wno-error \
+            --copt=-Wno-vla-cxx-extension \
             --override_repository=build_configuration=$GITHUB_WORKSPACE/build-input/configuration-repository \
             --define=buildNumber=112000 \
             --define=telegramVersion=${{ env.TG_VERSION }} \
