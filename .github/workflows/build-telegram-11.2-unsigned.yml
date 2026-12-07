@@ -141,6 +141,7 @@ jobs:
       - name: Build (arm64 device)
         working-directory: telegram
         run: |
+          security unlock-keychain -p buildpass build.keychain || true
           bazel build //Telegram:Telegram \
             -c opt \
             --ios_multi_cpus=arm64 \
@@ -150,6 +151,7 @@ jobs:
             --action_env=USER=runner \
             --action_env=CMAKE_POLICY_VERSION_MINIMUM=3.5 \
             --copt=-Wno-error \
+            --swiftcopt=-suppress-warnings \
             --copt=-Wno-vla-cxx-extension \
             --override_repository=build_configuration=$GITHUB_WORKSPACE/build-input/configuration-repository \
             --define=buildNumber=112000 \
