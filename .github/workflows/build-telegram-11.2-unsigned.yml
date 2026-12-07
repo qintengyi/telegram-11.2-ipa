@@ -38,17 +38,22 @@ jobs:
       - name: Patch third-party CMake invocations
         run: |
           python3 - <<'PY'
-          import os, glob
+          import os, glob, re
           changed = []
           for f in glob.glob("telegram/third-party/**/BUILD", recursive=True):
               if not os.path.isfile(f):
                   continue
               t = open(f).read()
-              if "cmake .." in t and "CMAKE_POLICY_VERSION_MINIMUM" not in t:
-                  open(f, "w").write(t.replace("cmake ..", "cmake .. -DCMAKE_POLICY_VERSION_MINIMUM=3.5"))
-                  changed.append(f)
+              o = t
+              # 让 genrule 优先使用自带的 CMake（3.23.1），而不是 Homebrew 的 CMake 4
+              t = re.sub(r'PATH="\$\$PATH:(\$\$CMAKE_DIR[^"]*)"', r'PATH="\1:$$PATH"', t)
+              # 没有自带 CMake 的第三方库，用策略下限绕过 CMake 4 的版本检查
+              if "cmake .." in t and "CMAKE_DIR" not in t and "CMAKE_POLICY_VERSION_MINIMUM" not in t:
+                  t = t.replace("cmake ..", "cmake .. -DCMAKE_POLICY_VERSION_MINIMUM=3.5")
+              if t != o:
+                  open(f, "w").write(t)
+                  changed.append(os.path.basename(os.path.dirname(f)) + "/" + os.path.basename(f))
           print("patched:", changed)
-          PY
 
       - name: Write build configuration repository
         run: |
@@ -150,3 +155,4 @@ jobs:
           path: Telegram-${{ env.TG_VERSION }}-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
+
