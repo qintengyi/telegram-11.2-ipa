@@ -40,6 +40,16 @@ jobs:
           mkdir -p "$CFG/provisioning"
           : > "$CFG/WORKSPACE"
           cp telegram/build-system/fake-codesigning/profiles/*.mobileprovision "$CFG/provisioning/"
+          python3 - "$CFG/provisioning" <<'PY'
+          import glob, sys
+          for f in glob.glob(sys.argv[1] + "/*.mobileprovision"):
+              d = open(f, "rb").read()
+              d = d.replace(b"2024-10-28T15:57:06Z", b"2030-10-28T15:57:06Z")
+              open(f, "wb").write(d)
+          PY
+          for f in "$CFG"/provisioning/*.mobileprovision; do
+            echo "$(basename "$f"): $(security cms -D -i "$f" | grep -A1 ExpirationDate | tail -1 | tr -d '\t')"
+          done
           cat > "$CFG/BUILD" <<'EOF'
           exports_files(["variables.bzl"], visibility = ["//visibility:public"])
           EOF
