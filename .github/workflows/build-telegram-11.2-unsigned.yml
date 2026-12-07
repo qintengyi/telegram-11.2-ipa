@@ -99,6 +99,8 @@ jobs:
             --ios_multi_cpus=arm64 \
             --watchos_cpus=arm64_32 \
             --ios_signing_cert_name="${{ env.SIGN_IDENTITY }}" \
+            --action_env=HOME=$HOME \
+            --action_env=USER=runner \
             --override_repository=build_configuration=$GITHUB_WORKSPACE/build-input/configuration-repository \
             --define=buildNumber=112000 \
             --define=telegramVersion=${{ env.TG_VERSION }} \
