@@ -7,6 +7,7 @@ env:
   TG_TAG: release-11.2
   TG_VERSION: "11.2"
   BAZEL_VERSION: "7.3.1"
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
   SIGN_IDENTITY: "Apple Distribution: Telegram FZ-LLC (C67CF9S4VU)"
 
 jobs:
@@ -101,6 +102,7 @@ jobs:
             --ios_signing_cert_name="${{ env.SIGN_IDENTITY }}" \
             --action_env=HOME=$HOME \
             --action_env=USER=runner \
+            --action_env=CMAKE_POLICY_VERSION_MINIMUM=3.5 \
             --copt=-Wno-error \
             --copt=-Wno-vla-cxx-extension \
             --override_repository=build_configuration=$GITHUB_WORKSPACE/build-input/configuration-repository \
