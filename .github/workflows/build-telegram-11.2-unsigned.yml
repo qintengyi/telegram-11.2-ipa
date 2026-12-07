@@ -1,0 +1,103 @@
+name: Build Telegram iOS 11.2 (unsigned IPA)
+
+on:
+  workflow_dispatch:
+
+env:
+  TG_TAG: release-11.2
+  TG_VERSION: "11.2"
+  BAZEL_VERSION: "7.3.1"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 360
+
+    steps:
+      - name: Select Xcode 16.x
+        run: |
+          ls /Applications | grep -i xcode || true
+          XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install Bazel ${{ env.BAZEL_VERSION }}
+        run: |
+          brew install bazelisk
+          echo "USE_BAZEL_VERSION=${{ env.BAZEL_VERSION }}" >> "$GITHUB_ENV"
+          bazel --version
+
+      - name: Clone official Telegram-iOS at ${{ env.TG_TAG }}
+        run: |
+          git clone --recursive -j8 --depth 1 --branch "${{ env.TG_TAG }}" \
+            https://github.com/TelegramMessenger/Telegram-iOS.git telegram
+
+      - name: Write build configuration repository
+        run: |
+          CFG="$GITHUB_WORKSPACE/build-input/configuration-repository"
+          mkdir -p "$CFG/provisioning"
+          : > "$CFG/WORKSPACE"
+          : > "$CFG/provisioning/BUILD"
+          cat > "$CFG/BUILD" <<'EOF'
+          exports_files(["variables.bzl"], visibility = ["//visibility:public"])
+          EOF
+          cat > "$CFG/variables.bzl" <<'EOF'
+          telegram_bazel_path = "/usr/local/bin/bazel"
+          telegram_use_xcode_managed_codesigning = False
+          telegram_bundle_id = "ph.telegra.Telegraph"
+          telegram_api_id = "8"
+          telegram_api_hash = "7245de8e747a0d6fbe11f7cc14fcc0bb"
+          telegram_team_id = "C67CF9S4VU"
+          telegram_app_center_id = "0"
+          telegram_is_internal_build = "false"
+          telegram_is_appstore_build = "true"
+          telegram_appstore_id = "686449807"
+          telegram_app_specific_url_scheme = "tg"
+          telegram_premium_iap_product_id = "org.telegram.telegramPremium.monthly"
+          telegram_aps_environment = "production"
+          telegram_enable_siri = True
+          telegram_enable_icloud = True
+          telegram_enable_watch = True
+          EOF
+          cat "$CFG/variables.bzl"
+
+      - name: Build (arm64 device, no provisioning profiles)
+        working-directory: telegram
+        run: |
+          bazel build //Telegram:Telegram \
+            -c opt \
+            --ios_multi_cpus=arm64 \
+            --watchos_cpus=arm64_32 \
+            --//Telegram:disableProvisioningProfiles \
+            --override_repository=build_configuration=$GITHUB_WORKSPACE/build-input/configuration-repository \
+            --define=buildNumber=112000 \
+            --define=telegramVersion=${{ env.TG_VERSION }} \
+            --features=swift.use_global_module_cache \
+            --features=swift.opt_uses_wmo \
+            --features=swift.opt_uses_osize \
+            --features=dead_strip \
+            --features=swift._num_threads_0_in_swiftcopts \
+            --objc_enable_binary_stripping \
+            --swiftcopt=-j1 \
+            --jobs=$(sysctl -n hw.ncpu) \
+            --announce_rc --verbose_failures \
+            --disk_cache=${{ runner.temp }}/bazel-disk-cache
+
+      - name: Package IPA
+        run: |
+          APP=$(ls -d telegram/bazel-bin/Telegram/Telegram.app)
+          rm -rf Payload Telegram-${{ env.TG_VERSION }}-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/Telegram.app
+          /usr/bin/codesign --force --deep --sign - Payload/Telegram.app || echo "ad-hoc sign skipped"
+          zip -qry Telegram-${{ env.TG_VERSION }}-unsigned.ipa Payload
+          ls -lh Telegram-${{ env.TG_VERSION }}-unsigned.ipa
+          shasum -a 256 Telegram-${{ env.TG_VERSION }}-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Telegram-${{ env.TG_VERSION }}-unsigned
+          path: Telegram-${{ env.TG_VERSION }}-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
