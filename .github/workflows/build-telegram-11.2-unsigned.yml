@@ -19,8 +19,7 @@ jobs:
       - name: Select Xcode 16.x
         run: |
           ls /Applications | grep -i xcode || true
-          XC=/Applications/Xcode_16.0.app
-          if [ ! -d "$XC" ]; then XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | head -1); fi
+          XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
@@ -35,6 +34,21 @@ jobs:
         run: |
           git clone --recursive -j8 --depth 1 --branch "${{ env.TG_TAG }}" \
             https://github.com/TelegramMessenger/Telegram-iOS.git telegram
+
+      - name: Patch Swift platform macros
+        run: |
+          python3 - <<'PY'
+          import glob
+          changed = []
+          for f in glob.glob("telegram/**/*.swift", recursive=True):
+              t = open(f).read()
+              o = t
+              t = t.replace("TARGET_OS_IOS", "os(iOS)").replace("TARGET_OS_IPHONE", "os(iOS)")
+              if t != o:
+                  open(f, "w").write(t)
+                  changed.append(f)
+          print("patched:", changed)
+          PY
 
       - name: Patch third-party CMake invocations
         run: |
