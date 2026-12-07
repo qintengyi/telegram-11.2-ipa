@@ -41,6 +41,8 @@ jobs:
           import os, glob
           changed = []
           for f in glob.glob("telegram/third-party/**/BUILD", recursive=True):
+              if not os.path.isfile(f):
+                  continue
               t = open(f).read()
               if "cmake .." in t and "CMAKE_POLICY_VERSION_MINIMUM" not in t:
                   open(f, "w").write(t.replace("cmake ..", "cmake .. -DCMAKE_POLICY_VERSION_MINIMUM=3.5"))
