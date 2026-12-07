@@ -19,7 +19,8 @@ jobs:
       - name: Select Xcode 16.x
         run: |
           ls /Applications | grep -i xcode || true
-          XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
+          XC=/Applications/Xcode_16.0.app
+          if [ ! -d "$XC" ]; then XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | head -1); fi
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
